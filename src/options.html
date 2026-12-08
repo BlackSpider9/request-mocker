@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="ui.css" />
+  <title>Request Mocker · 控制台</title>
+</head>
+<body>
+  <div class="bar">
+    <div class="brand"><span class="dot" id="dot"></span><h1>Request Mocker</h1></div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" id="tabRules" role="tab">规则</button>
+      <button type="button" class="tab" id="tabLogs" role="tab">命中日志<span class="tab-count" id="tabLogCount" hidden></span></button>
+    </div>
+    <label class="switch" title="全局开关"><input type="checkbox" id="globalToggle" /><span></span></label>
+  </div>
+
+  <div class="wrap">
+    <!-- 页签一：规则（单列，详情折叠在每条规则里，默认不展开） -->
+    <section class="panel" id="panelRules">
+      <div class="card">
+        <div class="toolbar">
+          <button class="btn primary" id="newBtn">新建规则</button>
+          <button class="btn" id="exportBtn">导出 JSON</button>
+          <button class="btn" id="importBtn">导入 JSON</button>
+          <input type="file" id="importInput" accept="application/json,.json" hidden />
+        </div>
+        <div class="muted" id="listHint">加载中…</div>
+      </div>
+      <div class="rule-list" id="ruleList"></div>
+    </section>
+
+    <!-- 页签二：命中日志（黑底绿字，独立页签） -->
+    <section class="panel" id="panelLogs" hidden>
+      <div class="term">
+        <div class="term-bar">
+          <span class="term-dots"><i></i><i></i><i></i></span>
+          <span class="term-title">request-mocker · hit-log</span>
+          <button type="button" class="term-btn" id="clearLogBtn">clear</button>
+        </div>
+        <div class="log-head" id="logHead" hidden>
+          <span>#</span><span>时间</span><span>方法</span><span>类型</span><span>状态</span><span>URL</span><span>规则</span>
+        </div>
+        <div class="term-body" id="logBox"><span class="term-empty">暂无命中记录</span></div>
+      </div>
+      <div class="muted" id="logHint">表头与每行逐列对齐；URL 或规则太长会截断显示，<b>点击任意一行</b>展开解码后 URL、查询参数、请求体、响应数据、规则 ID 与时间（设置见规则里的「规则名称」）。最多保留 200 条，请求体 / 响应体各保留前 4096 字符。</div>
+    </section>
+  </div>
+
+  <!-- 规则详情（编辑器）平时停在这里，展开某条规则时整体挂进该规则内部 -->
+  <div id="editorHost" hidden>
+    <div class="card" id="editorCard">
+      <div class="editor-head">
+        <h2 id="editorTitle">新建规则</h2>
+        <button class="btn small ghost" id="collapseBtn" type="button">收起</button>
+      </div>
+      <label class="field"><span>规则名称</span><input type="text" id="fName" placeholder="例如：admin 登录返回管理员数据" /></label>
+      <div class="row">
+        <label class="field"><span>请求方法</span>
+          <select id="fMethod">
+            <option value="*">全部方法</option>
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+            <option value="PUT">PUT</option>
+            <option value="PATCH">PATCH</option>
+            <option value="DELETE">DELETE</option>
+          </select>
+        </label>
+        <label class="field"><span>URL 匹配方式</span>
+          <select id="fMatchType">
+            <option value="wildcard">通配符 *</option>
+            <option value="contains">包含字符串</option>
+            <option value="regex">正则表达式</option>
+          </select>
+        </label>
+      </div>
+      <label class="field"><span>URL 模式</span><input type="text" id="fUrl" placeholder="*/api/user/*" /></label>
+
+      <div class="section">
+        <div class="section-head">
+          <h3>Query 参数条件</h3>
+          <select id="fQueryLogic" class="tiny" title="多个条件之间的关系">
+            <option value="and">全部满足</option>
+            <option value="or">任一满足</option>
+          </select>
+          <button class="btn small" id="addQueryBtn" type="button">+ 添加条件</button>
+        </div>
+        <div id="queryRows"></div>
+        <div class="muted" id="queryHint">不加条件表示不限制 query；条件不满足时继续尝试下一条规则。</div>
+      </div>
+
+      <div class="section">
+        <label class="check"><input type="checkbox" id="fBodyEnabled" /> 按请求体匹配（正则 / 包含 / 通配符）</label>
+        <div id="bodyPanel" class="sub" hidden>
+          <div class="row">
+            <label class="field"><span>匹配方式</span>
+              <select id="fBodyMatchType">
+                <option value="regex">正则表达式</option>
+                <option value="contains">包含字符串</option>
+                <option value="wildcard">通配符 *</option>
+              </select>
+            </label>
+            <label class="field"><span>JSON 字段路径（可选）</span><input type="text" id="fBodyPath" placeholder="user.name 或 data.items.0.id" /></label>
+          </div>
+          <label class="field"><span>模式</span><input type="text" id="fBodyPattern" placeholder='"role"\s*:\s*"admin"' /></label>
+          <label class="check"><input type="checkbox" id="fBodyIgnoreCase" /> 忽略大小写</label>
+          <div class="muted">留空路径表示匹配整个请求体文本（FormData 会展开为 <code>k=v&amp;…</code>）。</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="field"><span>Mock 范围</span>
+          <select id="fMode">
+            <option value="response">仅 mock 响应</option>
+            <option value="request">仅改写请求</option>
+            <option value="both">请求 + 响应</option>
+          </select>
+        </label>
+        <label class="field"><span>响应状态码</span><input type="number" id="fStatus" value="200" min="200" max="599" /></label>
+        <label class="field"><span>延迟(ms)</span><input type="number" id="fDelay" value="0" min="0" step="50" /></label>
+      </div>
+      <label class="field"><span>响应头（JSON）</span><textarea id="fHeaders" rows="3" placeholder='{"content-type":"application/json"}'></textarea></label>
+      <label class="field"><span>响应体</span><textarea id="fBody" rows="8" placeholder='{"code":0,"data":{}}'></textarea></label>
+      <label class="field"><span>改写请求头（JSON，可留空）</span><textarea id="fReqHeaders" rows="2" placeholder='{"x-debug":"1"}'></textarea></label>
+      <label class="field"><span>改写请求体（可留空）</span><textarea id="fReqBody" rows="3" placeholder='{"userId":9527}'></textarea></label>
+      <label class="check"><input type="checkbox" id="fPassthrough" /> 透传真实请求（仍发到服务器，只替换返回结果；fetch 与 XHR 均支持）</label>
+      <div id="passthroughPanel" class="sub" hidden>
+        <label class="check"><input type="checkbox" id="fReplaceOnEnabled" /> 只替换指定状态码的响应（如真实 400/500 → 200 + mock）</label>
+        <label class="field"><span>真实状态码范围（留空 = 总是替换）</span><input type="text" id="fReplaceStatuses" placeholder="400,500-599" /></label>
+        <div class="muted">命中规则但真实状态码不在范围内时，原样保留服务器响应。</div>
+      </div>
+      <label class="check"><input type="checkbox" id="fEnabled" checked /> 启用此规则</label>
+      <div class="toolbar" style="margin:0">
+        <button class="btn primary" id="saveBtn">保存规则</button>
+        <button class="btn" id="dupBtn">复制一份</button>
+        <button class="btn" id="resetBtn">还原表单</button>
+        <button class="btn danger" id="deleteBtn">删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</body>
+<script src="matcher.js"></script>
+<script src="options.js"></script>
+</html>

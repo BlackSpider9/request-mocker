@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Request Mocker 演示页</title>
+  <style>
+    body { font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 820px; margin: 36px auto; padding: 0 16px; }
+    h3 { margin: 26px 0 8px; font-size: 14px; color: #475569; }
+    button { padding: 8px 14px; margin: 0 8px 10px 0; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
+    button:hover { border-color: #2563eb; color: #2563eb; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 10px; overflow: auto; min-height: 140px; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+    .muted { color: #64748b; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h2>Request Mocker 演示页</h2>
+  <p class="muted">装上扩展后点下面的按钮，对比「真实响应」和「被 mock 的响应」。内置三条示例规则：请求体正则、query 条件、无条件兜底。</p>
+
+  <h3>1. 请求体正则（POST /api/login）</h3>
+  <div>
+    <button data-act="loginAdmin">username = admin → 管理员数据</button>
+    <button data-act="loginUser">username = bob → 兜底规则</button>
+  </div>
+
+  <h3>2. Query 参数条件（GET /api/user/profile）</h3>
+  <div>
+    <button data-act="profileNum">?id=9527 → 命中</button>
+    <button data-act="profileStr">?id=abc → 不命中</button>
+    <button data-act="profileNone">无 id → 不命中</button>
+    <button data-act="profileEncoded">?id=9527&amp;keyword=%E4%B8%AD%E6%96%87 → 日志里解码</button>
+  </div>
+  <p class="muted">最后一个按钮的 URL 里带百分号编码和 <code>+</code>，命中日志会解成「中文 / a b」，展开该行还能看到请求体与响应数据。</p>
+
+  <h3>3. 真实 4xx/5xx → 200 + mock（透传 + 状态码过滤）</h3>
+  <div>
+    <button data-act="flaky">GET /api/flaky → 真实 404 被替换成 200</button>
+  </div>
+  <p class="muted">本地静态服务器对 /api/flaky 返回 404，规则「透传 + 仅替换 400-599」把它变成 200 + mock 数据。</p>
+
+  <h3>4. XHR 与 FormData</h3>
+  <div>
+    <button data-act="xhr">XHR GET /api/list</button>
+    <button data-act="xhrForm">XHR POST FormData /api/login</button>
+  </div>
+
+  <pre id="out">等待请求…</pre>
+
+  <script>
+    const out = document.getElementById('out');
+    const show = (title, data) => {
+      out.textContent = title + '\n' + (typeof data === 'string' ? data : JSON.stringify(data, null, 2));
+    };
+    const postJson = (url, body) =>
+      fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+    document.addEventListener('click', async ev => {
+      const act = ev.target.dataset && ev.target.dataset.act;
+      if (!act) return;
+      try {
+        if (act === 'loginAdmin') {
+          const res = await postJson('/api/login', { username: 'admin', password: 'x' });
+          show(`POST /api/login {username:"admin"} → ${res.status}`, await res.text());
+        } else if (act === 'loginUser') {
+          const res = await postJson('/api/login', { username: 'bob', password: 'x' });
+          show(`POST /api/login {username:"bob"} → ${res.status}`, await res.text());
+        } else if (act === 'profileNum') {
+          const res = await fetch('/api/user/profile?id=9527');
+          show(`GET /api/user/profile?id=9527 → ${res.status}`, await res.text());
+        } else if (act === 'profileStr') {
+          const res = await fetch('/api/user/profile?id=abc');
+          show(`GET /api/user/profile?id=abc → ${res.status}（未命中，走真实 404）`, await res.text());
+        } else if (act === 'profileNone') {
+          const res = await fetch('/api/user/profile');
+          show(`GET /api/user/profile → ${res.status}（未命中）`, await res.text());
+        } else if (act === 'profileEncoded') {
+          const url = '/api/user/profile?id=9527&keyword=%E4%B8%AD%E6%96%87&tag=a+b&page=2';
+          const res = await fetch(url);
+          show(`GET ${url} → ${res.status}（看命中日志的「解码后 URL」「查询参数」）`, await res.text());
+        } else if (act === 'flaky') {
+          const res = await fetch('/api/flaky');
+          show(`GET /api/flaky → ${res.status}（真实 404 已被替换）`, await res.text());
+        } else if (act === 'xhr') {
+          const xhr = new XMLHttpRequest();
+          xhr.open('GET', '/api/list');
+          xhr.responseType = 'json';
+          xhr.onload = () => show(`XHR GET /api/list → ${xhr.status}`, xhr.response);
+          xhr.onerror = () => show('XHR 失败', '网络错误或未 mock');
+          xhr.send();
+        } else if (act === 'xhrForm') {
+          const fd = new FormData();
+          fd.append('username', 'admin');
+          fd.append('password', 'x');
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', '/api/login');
+          xhr.onload = () => show(`XHR POST FormData → ${xhr.status}`, xhr.responseText);
+          xhr.onerror = () => show('XHR 失败', '网络错误或未 mock');
+          xhr.send(fd);
+        }
+      } catch (e) {
+        show('请求异常', String(e));
+      }
+    });
+  </script>
+</body>
+</html>

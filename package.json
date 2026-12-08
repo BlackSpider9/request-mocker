@@ -1,0 +1,9 @@
+{
+  "name": "request-mocker",
+  "version": "1.6.0",
+  "private": true,
+  "description": "指定请求 Mock 的 Chrome/Edge 扩展（方法 / URL / query / 请求体正则匹配）",
+  "scripts": {
+    "test": "node test/smoke.js && node test/options-ui.js && node test/diag.js"
+  }
+}

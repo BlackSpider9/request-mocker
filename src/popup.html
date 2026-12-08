@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="ui.css" />
+  <title>Request Mocker</title>
+</head>
+<body class="popup">
+  <div class="bar">
+    <div class="brand"><span class="dot" id="dot"></span>Request Mocker</div>
+    <label class="switch" title="全局开关">
+      <input type="checkbox" id="globalToggle" />
+      <span></span>
+    </label>
+  </div>
+
+  <div id="listView">
+    <div class="hint" id="hint">加载中…</div>
+    <div class="rule-list" id="ruleList"></div>
+    <div class="actions">
+      <button class="btn primary" id="addBtn">新建规则</button>
+      <button class="btn" id="diagBtn">运行诊断</button>
+      <button class="btn" id="manageBtn">规则与日志</button>
+    </div>
+  </div>
+
+  <div id="diagView" hidden>
+    <div class="diag-head">
+      <span class="diag-title" id="diagTitle">诊断中…</span>
+      <button class="btn small" id="diagClose">返回</button>
+    </div>
+    <div class="diag-items" id="diagItems"></div>
+    <div class="diag-test">
+      <div class="diag-test-head">判定目标请求（看规则为什么没命中）</div>
+      <div class="diag-row">
+        <select id="diagMethod">
+          <option>GET</option>
+          <option>POST</option>
+          <option>PUT</option>
+          <option>PATCH</option>
+          <option>DELETE</option>
+        </select>
+        <input type="text" id="diagUrl" placeholder="/api/login 或完整 URL" />
+      </div>
+      <textarea id="diagBody" rows="2" placeholder="请求体（可选，用于请求体正则条件）"></textarea>
+      <div class="diag-actions">
+        <button class="btn primary small" id="diagRun">判定</button>
+        <button class="btn small" id="diagAgain">重新诊断</button>
+        <button class="btn small" id="diagCopy">复制报告</button>
+      </div>
+      <div class="diag-verdict" id="diagVerdict"></div>
+    </div>
+  </div>
+</body>
+<script src="matcher.js"></script>
+<script src="diag.js"></script>
+<script src="popup.js"></script>
+</html>
